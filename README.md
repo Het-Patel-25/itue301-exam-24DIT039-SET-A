@@ -93,11 +93,11 @@ npm run dev
 
 The frontend reads the API base URL from `VITE_API_URL`; the repository root is the Vite frontend directory, so configure it in the root `.env` (see [`.env.example`](./.env.example)). Login and customer registration use the auth endpoints, hubs are loaded for parcel booking, and parcel listing/cancellation use the authenticated API routes.
 
-To reproduce the before-lazy baseline, run `npm run build` at the repository root while `App.jsx` imports `AgentPanel` normally. That run measured a 295.89 kB entry bundle (92.27 kB gzip); with lazy loading, the build emits a separate `AgentPanel` chunk.
+To reproduce the before-lazy baseline, run `npm run build` at the repository root while `App.jsx` imports `AgentPanel` normally. With the Task 2 API features in place, that run measured a 299.19 kB entry bundle (92.88 kB gzip); with lazy loading, the build emits a separate `AgentPanel` chunk.
 
 | Build | Main JavaScript bundle | AgentPanel JavaScript chunk |
 | :--- | ---: | ---: |
-| Before lazy loading | 295.89 kB (92.27 kB gzip) | Not split |
+| Before lazy loading | 299.19 kB (92.88 kB gzip) | Not split |
 | After lazy loading | To be filled from your build | To be filled from your build |
 
 #### Screenshots to capture
