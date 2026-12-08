@@ -80,9 +80,29 @@ npm run dev            # or: npm start
 npm test               # runs tests/api.test.js against the running server
 ```
 
+The idempotent seed script adds three sample hubs if absent (including a non-operational hub). Seeded agent credentials for local testing: `agent@swiftparcel.com` / `Agent@123`.
+
 #### Frontend (root)
 ```bash
 npm install
+cp .env.example .env   # set VITE_API_URL if the API is not at localhost:5000
 npm run dev
 ```
+
+### Task 2 – Frontend API integration and lazy agent route
+
+The frontend reads the API base URL from `VITE_API_URL`; the repository root is the Vite frontend directory, so configure it in the root `.env` (see [`.env.example`](./.env.example)). Login and customer registration use the auth endpoints, hubs are loaded for parcel booking, and parcel listing/cancellation use the authenticated API routes.
+
+To reproduce the before-lazy baseline, run `npm run build` at the repository root while `App.jsx` imports `AgentPanel` normally. That run measured a 295.89 kB entry bundle (92.27 kB gzip); with lazy loading, the build emits a separate `AgentPanel` chunk.
+
+| Build | Main JavaScript bundle | AgentPanel JavaScript chunk |
+| :--- | ---: | ---: |
+| Before lazy loading | 295.89 kB (92.27 kB gzip) | Not split |
+| After lazy loading | To be filled from your build | To be filled from your build |
+
+#### Screenshots to capture
+
+1. **Build output:** run `npm run build` after lazy loading and capture the terminal output showing the main JS bundle and a separate AgentPanel chunk.
+2. **Before route navigation:** sign in as a customer, open DevTools **Network → Slow 3G**, clear the request list on `/my-parcels`, and capture that no AgentPanel chunk has loaded.
+3. **After route navigation:** sign in as an agent and open `/agent`; capture the Network request for the AgentPanel chunk and its timing, showing it was requested only after the route opened.
 

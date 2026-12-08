@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   Clock,
@@ -9,7 +10,8 @@ import {
 } from 'lucide-react';
 import NavBar from '../components/NavBar';
 import ParcelCard from '../components/ParcelCard';
-import { SAMPLE_PARCELS } from '../data/sampleParcels';
+import { API_URL } from '../api';
+import { useAuth } from '../context/AuthContext';
 
 const STATUS_FILTERS = [
   { key: 'all', label: 'All' },
@@ -21,19 +23,79 @@ const STATUS_FILTERS = [
 ];
 
 export default function MyParcelsPage() {
-  const [parcels, setParcels] = useState(SAMPLE_PARCELS);
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
+  const [parcels, setParcels] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [cancelError, setCancelError] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
   const [statusMessage, setStatusMessage] = useState('');
 
-  const handleCancel = (trackingId) => {
-    setParcels((prev) =>
-      prev.map((parcel) =>
-        parcel.trackingId === trackingId && parcel.status === 'booked'
-          ? { ...parcel, status: 'cancelled' }
-          : parcel,
-      ),
-    );
-    setStatusMessage(`Parcel ${trackingId} has been marked as cancelled.`);
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadParcels() {
+      try {
+        const response = await fetch(`${API_URL}/parcels/my`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (response.status === 401) {
+          logout();
+          navigate('/', { replace: true });
+          return;
+        }
+        if (!response.ok) {
+          throw new Error(data.message || 'Parcel request failed.');
+        }
+        setParcels(data.parcels);
+      } catch (requestError) {
+        if (requestError.name !== 'AbortError') {
+          setError('Unable to load your parcels. Please try again.');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadParcels();
+    return () => controller.abort();
+  }, [token, logout, navigate]);
+
+  const handleCancel = async (parcelId) => {
+    setCancelError('');
+    try {
+      const response = await fetch(`${API_URL}/parcels/${parcelId}/cancel`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (response.status === 401) {
+        logout();
+        navigate('/', { replace: true });
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to cancel this parcel.');
+      }
+
+      setParcels((current) =>
+        current.map((parcel) =>
+          parcel._id === parcelId
+            ? { ...parcel, ...data.parcel, originHubId: parcel.originHubId }
+            : parcel,
+        ),
+      );
+      setStatusMessage(`Parcel ${data.parcel.trackingId} has been cancelled.`);
+    } catch (requestError) {
+      setCancelError(requestError.message || 'Unable to cancel this parcel.');
+    }
   };
 
   const filteredParcels =
@@ -142,22 +204,29 @@ export default function MyParcelsPage() {
           </div>
         )}
 
-        <div className="filter-bar" role="tablist" aria-label="Filter parcels">
-          {STATUS_FILTERS.map((filter) => (
-            <button
-              key={filter.key}
-              type="button"
-              role="tab"
-              aria-selected={activeFilter === filter.key}
-              className={`filter-pill ${activeFilter === filter.key ? 'active' : ''}`}
-              onClick={() => setActiveFilter(filter.key)}
-            >
-              {filter.label}
-            </button>
-          ))}
+        <div className="form-group" style={{ maxWidth: '260px', marginBottom: '18px' }}>
+          <label htmlFor="statusFilter" className="form-label">Status filter</label>
+          <select
+            id="statusFilter"
+            className="form-select"
+            value={activeFilter}
+            onChange={(event) => setActiveFilter(event.target.value)}
+          >
+            {STATUS_FILTERS.map((filter) => (
+              <option key={filter.key} value={filter.key}>{filter.label}</option>
+            ))}
+          </select>
         </div>
 
-        {filteredParcels.length === 0 ? (
+        {loading ? (
+          <div className="card" role="status" style={{ padding: '24px' }}>
+            Loading parcels…
+          </div>
+        ) : error ? (
+          <div className="alert alert-error" role="alert">{error}</div>
+        ) : cancelError ? (
+          <div className="alert alert-error" role="alert">{cancelError}</div>
+        ) : filteredParcels.length === 0 ? (
           <div
             className="card"
             style={{ padding: '40px 24px', textAlign: 'center' }}
@@ -172,6 +241,8 @@ export default function MyParcelsPage() {
               <ParcelCard
                 key={parcel.trackingId}
                 trackingId={parcel.trackingId}
+                parcelId={parcel._id}
+                originHubId={parcel.originHubId}
                 destinationCity={parcel.destinationCity}
                 weightKg={parcel.weightKg}
                 serviceType={parcel.serviceType}

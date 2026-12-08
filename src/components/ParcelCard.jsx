@@ -13,6 +13,8 @@ const STATUS_CONFIG = {
 
 export default function ParcelCard({
   trackingId,
+  parcelId,
+  originHubId,
   destinationCity,
   weightKg,
   serviceType,
@@ -26,6 +28,8 @@ export default function ParcelCard({
   };
   const isExpress = serviceType === 'express';
   const isBooked = status === 'booked';
+  const originHubName =
+    originHubId && typeof originHubId === 'object' ? originHubId.name : '';
 
   return (
     <article className="card parcel-card">
@@ -50,6 +54,12 @@ export default function ParcelCard({
       </div>
 
       <div className="parcel-details-grid">
+        {originHubName && (
+          <div className="parcel-detail-item">
+            <span className="parcel-detail-label">Origin Hub</span>
+            <span className="parcel-detail-value">{originHubName}</span>
+          </div>
+        )}
         <div className="parcel-detail-item">
           <span className="parcel-detail-label">
             <MapPin size={13} />
@@ -98,7 +108,7 @@ export default function ParcelCard({
           <button
             type="button"
             className="btn btn-danger-outline"
-            onClick={() => onCancel?.(trackingId)}
+            onClick={() => onCancel?.(parcelId)}
           >
             <XCircle size={15} />
             <span>Cancel</span>

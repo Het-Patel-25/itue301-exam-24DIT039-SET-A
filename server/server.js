@@ -22,7 +22,7 @@ const app = express();
 // Exact required middleware & route order:
 // requestLogger -> cors -> express.json -> /api/v1 routers -> notFound -> errorHandler
 app.use(requestLogger);
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }));
+app.use(cors({ origin: process.env.CLIENT_URL }));
 app.use(express.json());
 
 app.use('/api/v1/auth', authRoutes);

@@ -7,6 +7,27 @@ const connectDB = require('../config/db');
 const Customer = require('../models/Customer');
 const Hub = require('../models/Hub');
 
+const SEED_HUBS = [
+  {
+    name: 'Ahmedabad Central Hub',
+    city: 'Ahmedabad',
+    pincode: '380001',
+    isOperational: true,
+  },
+  {
+    name: 'Mumbai Western Hub',
+    city: 'Mumbai',
+    pincode: '400001',
+    isOperational: true,
+  },
+  {
+    name: 'Surat Maintenance Hub',
+    city: 'Surat',
+    pincode: '395003',
+    isOperational: false,
+  },
+];
+
 async function createAgent() {
   try {
     if (!process.env.MONGO_URI) {
@@ -31,21 +52,19 @@ async function createAgent() {
       { upsert: true, new: true, runValidators: true },
     );
 
-    // Ensure at least one operational hub exists without wiping existing data
-    const operationalHubCount = await Hub.countDocuments({ isOperational: true });
-    if (operationalHubCount === 0) {
-      await Hub.create({
-        name: 'Ahmedabad Central Hub',
-        city: 'Ahmedabad',
-        pincode: '380001',
-        isOperational: true,
-      });
-      console.log('Created default operational hub: Ahmedabad Central Hub');
+    // Seed each fixture only if absent, preserving any existing hub settings.
+    for (const hub of SEED_HUBS) {
+      await Hub.updateOne(
+        { name: hub.name },
+        { $setOnInsert: hub },
+        { upsert: true },
+      );
     }
 
     console.log(
       `Agent ready -> email: ${agent.email} | role: ${agent.role} | id: ${agent._id}`,
     );
+    console.log(`Seed hubs ready: ${SEED_HUBS.map((hub) => hub.name).join(', ')}`);
   } finally {
     await mongoose.connection.close();
   }

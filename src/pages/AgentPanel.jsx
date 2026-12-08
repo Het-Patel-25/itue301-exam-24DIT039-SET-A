@@ -1,8 +1,14 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { ClipboardList, ShieldAlert } from 'lucide-react';
 import NavBar from '../components/NavBar';
+import { useAuth } from '../context/AuthContext';
 
 export default function AgentPanel() {
+  const { role } = useAuth();
+  if (role !== 'agent') {
+    return <Navigate to="/my-parcels" replace />;
+  }
+
   return (
     <div className="app-shell">
       <NavBar />
@@ -52,7 +58,7 @@ export default function AgentPanel() {
               fontSize: '1.3rem',
             }}
           >
-            Agent Panel Placeholder (Task 1)
+            Status update tools
           </h2>
 
           <p
@@ -62,8 +68,7 @@ export default function AgentPanel() {
               fontSize: '0.95rem',
             }}
           >
-            This route is reserved for courier hub agents to update transit
-            milestones and assign delivery runs in Task 2.
+            Agent status updates will be available here.
           </p>
 
           <div
@@ -72,8 +77,8 @@ export default function AgentPanel() {
           >
             <ShieldAlert size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
             <span>
-              Task 1 scope includes the customer login, booking calculator, and
-              parcel tracking UI only.
+              You are signed in with agent access. Parcel status tools are not
+              part of this task.
             </span>
           </div>
         </section>

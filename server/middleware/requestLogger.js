@@ -3,7 +3,9 @@ function requestLogger(req, res, next) {
 
   res.on('finish', () => {
     const durationMs = Date.now() - startTime;
-    console.log(`[${req.method}] ${req.originalUrl} ${res.statusCode} ${durationMs} ms`);
+    console.log(
+      `[${req.method}] [${req.originalUrl}] [${res.statusCode}] [${durationMs} ms]`,
+    );
   });
 
   next();

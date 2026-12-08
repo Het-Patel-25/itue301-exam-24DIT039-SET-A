@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
@@ -12,23 +12,31 @@ import {
   Truck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { API_URL } from '../api';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
 
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
+  const [isRegistering, setIsRegistering] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [fieldErrors, setFieldErrors] = useState({});
   const [authError, setAuthError] = useState('');
+  const [registerMessage, setRegisterMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const validateForm = () => {
     const errors = {};
     const trimmedEmail = email.trim();
+
+    if (isRegistering && !name.trim()) {
+      errors.name = 'Name is required.';
+    }
 
     if (!trimmedEmail) {
       errors.email = 'Email address is required.';
@@ -56,9 +64,36 @@ export default function LoginPage() {
 
     setIsLoading(true);
     try {
-      await login({ email, password, rememberMe });
-      const redirectTo = location.state?.from?.pathname || '/my-parcels';
-      navigate(redirectTo, { replace: true });
+      if (isRegistering) {
+        const response = await fetch(`${API_URL}/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, password, phone }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.message || 'Unable to create account. Please try again.');
+        }
+
+        setRegisterMessage('Account created. Please sign in.');
+        setIsRegistering(false);
+        setPassword('');
+      } else {
+        const response = await fetch(`${API_URL}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.message || 'Unable to sign in. Please try again.');
+        }
+
+        login(data, rememberMe);
+        navigate(data.customer.role === 'agent' ? '/agent' : '/my-parcels', {
+          replace: true,
+        });
+      }
     } catch (err) {
       setAuthError(err.message || 'Unable to sign in. Please try again.');
     } finally {
@@ -189,11 +224,21 @@ export default function LoginPage() {
       <section className="login-form-panel">
         <div className="card login-card">
           <div className="login-card-header">
-            <h2 className="login-card-title">Sign in to SwiftParcel</h2>
+            <h2 className="login-card-title">
+              {isRegistering ? 'Create your SwiftParcel account' : 'Sign in to SwiftParcel'}
+            </h2>
             <p className="login-card-subtitle">
-              Access parcel booking and live shipment tracking
+              {isRegistering
+                ? 'Register as a customer to book and track parcels'
+                : 'Access parcel booking and live shipment tracking'}
             </p>
           </div>
+
+          {registerMessage && (
+            <div className="alert alert-success" role="status" style={{ marginBottom: '18px' }}>
+              {registerMessage}
+            </div>
+          )}
 
           {authError && (
             <div className="alert alert-error" role="alert" style={{ marginBottom: '18px' }}>
@@ -207,6 +252,33 @@ export default function LoginPage() {
             noValidate
             style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}
           >
+            {isRegistering && (
+              <>
+                <div className="form-group">
+                  <label htmlFor="name" className="form-label">Full Name</label>
+                  <input
+                    id="name"
+                    type="text"
+                    autoComplete="name"
+                    className={`form-input ${fieldErrors.name ? 'is-invalid' : ''}`}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                  {fieldErrors.name && <span className="form-error">{fieldErrors.name}</span>}
+                </div>
+                <div className="form-group">
+                  <label htmlFor="phone" className="form-label">Phone (optional)</label>
+                  <input
+                    id="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    className="form-input"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                  />
+                </div>
+              </>
+            )}
             <div className="form-group">
               <label htmlFor="email" className="form-label">
                 Email Address
@@ -246,10 +318,10 @@ export default function LoginPage() {
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
                   placeholder="Enter your password"
                   className={`form-input has-icon has-action ${fieldErrors.password ? 'is-invalid' : ''}`}
                   value={password}
+                  autoComplete={isRegistering ? 'new-password' : 'current-password'}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     if (fieldErrors.password) {
@@ -271,17 +343,19 @@ export default function LoginPage() {
               )}
             </div>
 
-            <div className="login-options-row">
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  className="checkbox-input"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                />
-                <span>Remember me</span>
-              </label>
-            </div>
+            {!isRegistering && (
+              <div className="login-options-row">
+                <label className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    className="checkbox-input"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                  />
+                  <span>Remember me</span>
+                </label>
+              </div>
+            )}
 
             <button
               type="submit"
@@ -296,17 +370,29 @@ export default function LoginPage() {
                 </>
               ) : (
                 <>
-                  <span>Login</span>
+                  <span>{isRegistering ? 'Create Account' : 'Login'}</span>
                   <ArrowRight size={17} />
                 </>
               )}
             </button>
           </form>
 
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ width: '100%', marginTop: '14px' }}
+            onClick={() => {
+              setIsRegistering((current) => !current);
+              setAuthError('');
+              setRegisterMessage('');
+              setFieldErrors({});
+            }}
+          >
+            {isRegistering ? 'Back to sign in' : 'Create an account'}
+          </button>
+
           <div className="demo-hint">
-            <strong>Demo mode (Task 1):</strong> Sign in with any valid email and
-            a 6+ character password. Use <code>error@swiftparcel.com</code> to
-            test login error handling.
+            New customers can create an account here. Agent accounts are provisioned by the server.
           </div>
         </div>
       </section>

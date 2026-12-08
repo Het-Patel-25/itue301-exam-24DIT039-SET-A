@@ -1,34 +1,69 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Building2,
   Calculator,
   CheckCircle2,
+  Loader2,
   MapPin,
   PackageCheck,
   Scale,
   Zap,
 } from 'lucide-react';
 import NavBar from '../components/NavBar';
-
-const ORIGIN_HUBS = [
-  'Ahmedabad Central Hub',
-  'Mumbai Western Hub',
-  'Delhi NCR Hub',
-  'Bengaluru Tech Hub',
-  'Hyderabad Logistics Hub',
-  'Chennai Port Hub',
-  'Pune Express Hub',
-  'Kolkata East Hub',
-];
+import { API_URL } from '../api';
+import { useAuth } from '../context/AuthContext';
 
 export default function BookParcelPage() {
-  const [originHub, setOriginHub] = useState(ORIGIN_HUBS[0]);
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
+  const [hubs, setHubs] = useState([]);
+  const [originHubId, setOriginHubId] = useState('');
+  const [hubsLoading, setHubsLoading] = useState(true);
+  const [hubError, setHubError] = useState('');
   const [destinationCity, setDestinationCity] = useState('');
   const [weightKg, setWeightKg] = useState('2');
   const [serviceType, setServiceType] = useState('express');
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [bookingReceipt, setBookingReceipt] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadHubs() {
+      try {
+        const response = await fetch(`${API_URL}/hubs`, {
+          signal: controller.signal,
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.message || 'Unable to load hubs.');
+        }
+
+        const availableHubs = data.hubs || [];
+        setHubs(availableHubs);
+        const firstOperationalHub = availableHubs.find((hub) => hub.isOperational);
+        if (firstOperationalHub) {
+          setOriginHubId(firstOperationalHub._id);
+        }
+      } catch (requestError) {
+        if (requestError.name !== 'AbortError') {
+          setHubError('Unable to load hubs. Please try again.');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setHubsLoading(false);
+        }
+      }
+    }
+
+    loadHubs();
+    return () => controller.abort();
+  }, []);
+
+  const selectedHub = hubs.find((hub) => hub._id === originHubId);
 
   // Derived pricing calculation during render (no separate state for estimate)
   const parsedWeight = parseFloat(weightKg);
@@ -40,11 +75,11 @@ export default function BookParcelPage() {
       )
     : 0;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const nextErrors = {};
 
-    if (!originHub.trim()) {
+    if (!originHubId) {
       nextErrors.originHub = 'Please select an origin hub.';
     }
     if (!destinationCity.trim()) {
@@ -59,15 +94,41 @@ export default function BookParcelPage() {
       return;
     }
 
-    const generatedTrackingId = `SP-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-    setBookingReceipt({
-      trackingId: generatedTrackingId,
-      originHub,
-      destinationCity: destinationCity.trim(),
-      weightKg: parsedWeight,
-      serviceType,
-      charge: estimate,
-    });
+    setSubmitError('');
+    setIsSubmitting(true);
+    try {
+      const response = await fetch(`${API_URL}/parcels`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          originHubId,
+          destinationCity: destinationCity.trim(),
+          weightKg: parsedWeight,
+          serviceType,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        logout();
+        navigate('/', { replace: true });
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to book this parcel.');
+      }
+
+      setBookingReceipt({
+        ...data.parcel,
+        originHub: selectedHub?.name || '',
+      });
+    } catch (requestError) {
+      setSubmitError(requestError.message || 'Unable to book this parcel.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -132,15 +193,19 @@ export default function BookParcelPage() {
                     <select
                       id="originHub"
                       className={`form-select has-icon ${errors.originHub ? 'is-invalid' : ''}`}
-                      value={originHub}
+                      value={originHubId}
                       onChange={(e) => {
-                        setOriginHub(e.target.value);
+                        setOriginHubId(e.target.value);
                         setBookingReceipt(null);
                       }}
+                      disabled={hubsLoading || Boolean(hubError)}
                     >
-                      {ORIGIN_HUBS.map((hub) => (
-                        <option key={hub} value={hub}>
-                          {hub}
+                      <option value="">
+                        {hubsLoading ? 'Loading hubs…' : 'Select an operational hub'}
+                      </option>
+                      {hubs.map((hub) => (
+                        <option key={hub._id} value={hub._id} disabled={!hub.isOperational}>
+                          {hub.name} — {hub.city}{hub.isOperational ? '' : ' (not operational)'}
                         </option>
                       ))}
                     </select>
@@ -148,6 +213,7 @@ export default function BookParcelPage() {
                   {errors.originHub && (
                     <span className="form-error">{errors.originHub}</span>
                   )}
+                  {hubError && <span className="form-error">{hubError}</span>}
                 </div>
 
                 <div className="form-group">
@@ -270,13 +336,18 @@ export default function BookParcelPage() {
                 </div>
               </div>
 
+              {submitError && (
+                <div className="alert alert-error" role="alert">{submitError}</div>
+              )}
+
               <button
                 type="submit"
                 className="btn btn-primary"
                 style={{ height: '46px', marginTop: '4px' }}
+                disabled={hubsLoading || isSubmitting}
               >
-                <PackageCheck size={18} />
-                <span>Confirm Booking</span>
+                {isSubmitting ? <Loader2 size={18} className="spin" /> : <PackageCheck size={18} />}
+                <span>{isSubmitting ? 'Booking…' : 'Confirm Booking'}</span>
               </button>
             </form>
           </section>
@@ -312,7 +383,7 @@ export default function BookParcelPage() {
               <div className="estimate-row">
                 <span>Route</span>
                 <strong style={{ textAlign: 'right' }}>
-                  {originHub.split(' ')[0]} →{' '}
+                  {(selectedHub?.name || 'Origin').split(' ')[0]} →{' '}
                   {destinationCity.trim() || 'Destination'}
                 </strong>
               </div>
