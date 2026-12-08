@@ -95,7 +95,11 @@ export default function LoginPage() {
         });
       }
     } catch (err) {
-      setAuthError(err.message || 'Unable to sign in. Please try again.');
+      setAuthError(
+        err instanceof TypeError
+          ? 'Unable to reach the API. Check VITE_API_URL and confirm the server is running.'
+          : err.message || 'Unable to sign in. Please try again.',
+      );
     } finally {
       setIsLoading(false);
     }
@@ -130,7 +134,7 @@ export default function LoginPage() {
             <svg
               viewBox="0 0 460 190"
               width="100%"
-              height="auto"
+              style={{ height: 'auto' }}
               role="img"
               aria-label="SwiftParcel courier logistics route illustration"
             >

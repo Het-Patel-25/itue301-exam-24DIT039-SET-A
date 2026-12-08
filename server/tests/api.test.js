@@ -3,7 +3,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '..', '.env') });
 
 const jwt = require('jsonwebtoken');
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}/api/v1`;
 
 const results = [];

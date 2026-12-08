@@ -32,13 +32,23 @@ app.use('/api/v1/parcels', parcelRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 
 async function startServer() {
   try {
     await connectDB();
-    app.listen(PORT, () => {
+    const server = app.listen(PORT, () => {
       console.log(`SwiftParcel API server listening on port ${PORT}`);
+    });
+    server.on('error', (error) => {
+      if (error.code === 'EADDRINUSE') {
+        console.error(
+          `Startup error: Port ${PORT} is already in use. Set PORT to an unused port, such as 5001.`,
+        );
+      } else {
+        console.error(`HTTP server failed to listen: ${error.message}`);
+      }
+      process.exit(1);
     });
   } catch (err) {
     console.error('Failed to start server:', err.message);

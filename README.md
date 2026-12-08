@@ -73,21 +73,32 @@ If you are developing a production application, we recommend using TypeScript wi
 #### Backend (`server/`)
 ```bash
 cd server
-cp .env.example .env   # set MONGO_URI and JWT_SECRET
+# Copy .env.example only if server/.env does not already exist.
+# Set MONGO_URI, JWT_SECRET, PORT=5001, and CLIENT_URL=http://localhost:5173.
 npm install
 node seed/createAgent.js
-npm run dev            # or: npm start
-npm test               # runs tests/api.test.js against the running server
+PORT=5001 npm run dev   # Terminal 1; or PORT=5001 npm start
 ```
 
 The idempotent seed script adds three sample hubs if absent (including a non-operational hub). Seeded agent credentials for local testing: `agent@swiftparcel.com` / `Agent@123`.
+Port 5001 avoids the macOS process occupying port 5000; the server also prints a clear startup message if a port is already in use.
+
+Run API tests in a second terminal while the server is running:
+
+```bash
+cd server
+PORT=5001 npm test
+```
 
 #### Frontend (root)
 ```bash
 npm install
-cp .env.example .env   # set VITE_API_URL if the API is not at localhost:5000
-npm run dev
+# Copy .env.example only if the root .env does not already exist.
+# Set VITE_API_URL=http://localhost:5001/api/v1 to match the backend port.
+VITE_API_URL=http://localhost:5001/api/v1 npm run dev
 ```
+
+Run the backend and frontend in separate terminals. Run `npm run build` from the repository root in another terminal, or stop the frontend dev server with `Ctrl+C` first; do not queue `npm run build` after the long-running `npm run dev` command in the same shell.
 
 ### Task 2 – Frontend API integration and lazy agent route
 
